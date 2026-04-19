@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RESELLER KING: GLOBAL EDITION</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+JP:wght@300;700;900&family=Noto+Sans+SC:wght@300;700;900&display=swap');
+
+        :root {
+            --neon-blue: #00f2ff;
+            --neon-gold: #ffcc00;
+            --bg-dark: #020617;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #f8fafc;
+            font-family: 'Noto Sans SC', 'Noto Sans JP', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .font-cyber { font-family: 'Orbitron', sans-serif; }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .progress-bar-inner {
+            transition: width 1s linear;
+            background: linear-gradient(90deg, var(--neon-blue), #3b82f6);
+            box-shadow: 0 0 10px rgba(0, 242, 255, 0.5);
+        }
+
+        .rarity-UR { color: #ffcc00; text-shadow: 0 0 12px rgba(255, 204, 0, 0.6); border-color: #ffcc00 !important; }
+        .rarity-SR { color: #e879f9; border-color: #e879f9 !important; }
+        .rarity-R { color: #38bdf8; border-color: #38bdf8 !important; }
+        .rarity-N { color: #94a3b8; border-color: #475569 !important; }
+
+        .hidden-element { display: none !important; }
+        .tab-active { color: var(--neon-blue); border-bottom: 2px solid var(--neon-blue); text-shadow: 0 0 10px var(--neon-blue); }
+
+        .lang-btn {
+            border: 1px solid #334155;
+            transition: all 0.3s;
+            color: #475569;
+        }
+        .lang-btn-active {
+            border-color: var(--neon-blue);
+            color: var(--neon-blue);
+            box-shadow: 0 0 15px rgba(0, 242, 255, 0.3);
+            background: rgba(0, 242, 255, 0.05);
+        }
+
+        @keyframes card-pop {
+            0% { transform: scale(0) rotateY(90deg); opacity: 0; }
+            60% { transform: scale(1.1) rotateY(-10deg); opacity: 1; }
+            100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+        }
+        .anim-card-pop { animation: card-pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-[#020617] select-none">
+
+    <audio id="bgm-player" loop crossorigin="anonymous">
+        <source src="https://raw.githubusercontent.com/13813969700/bgm2/main/maou_bgm_fantasy15.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="boot-screen" class="fixed inset-0 z-[500] bg-black flex flex-col items-center justify-center p-8 transition-all duration-700">
+        <h1 class="text-7xl font-black font-cyber mb-4 tracking-tighter text-white italic text-center">
+            RESELLER <span class="text-cyan-400">KING</span>
+        </h1>
+        <p class="text-slate-500 font-mono tracking-[0.3em] text-xs mb-12 uppercase text-center">Empire of Trading v4.5</p>
+        
+        <div class="flex gap-4 mb-8">
+            <button onclick="setGlobalLang('zh')" id="boot-lang-zh" class="lang-btn lang-btn-active px-6 py-2 rounded-full font-bold text-xs">中文 (简体)</button>
+            <button onclick="setGlobalLang('ja')" id="boot-lang-ja" class="lang-btn px-6 py-2 rounded-full font-bold text-xs">日本語</button>
+        </div>
+
+        <div class="flex gap-4 w-full max-w-sm">
+            <button onclick="bootUp()" id="btn-enter" class="flex-1 py-4 border border-cyan-500 text-cyan-500 hover:bg-cyan-500 hover:text-black transition-all font-bold uppercase tracking-[0.2em]">进入游戏 / START</button>
+        </div>
+        
+        <p class="mt-12 text-slate-600 text-[10px] uppercase tracking-widest text-center">BGM: Fantasy 15 - Maou Souls</p>
+    </div>
+
+    <div id="app" class="h-screen flex flex-col p-4 md:p-6 hidden-element max-w-7xl mx-auto relative">
+        
+        <header class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+            <div class="glass-panel p-4 rounded-xl border-l-4 border-amber-500">
+                <p data-lang="cash_label" class="text-[10px] text-slate-400 uppercase font-bold tracking-widest">流动资金</p>
+                <p id="cash-display" class="text-2xl font-cyber font-bold text-amber-400">¥ 3,000</p>
+            </div>
+            <div class="glass-panel p-4 rounded-xl border-l-4 border-cyan-500">
+                <p data-lang="equity_label" class="text-[10px] text-slate-400 uppercase font-bold tracking-widest">资产估值</p>
+                <p id="equity-display" class="text-2xl font-cyber font-bold text-cyan-400">¥ 0</p>
+            </div>
+            <div class="glass-panel p-2 px-4 rounded-xl hidden md:block col-span-2">
+                <canvas id="miniFinancialChart" height="60"></canvas>
+            </div>
+        </header>
+
+        <div class="mb-4 px-1">
+            <div class="flex justify-between items-center mb-1">
+                <span data-lang="next_tick" class="text-[9px] font-bold text-slate-500 tracking-[0.2em] uppercase">Market Refresh / 行情刷新</span>
+                <span id="timer-text" class="text-[9px] font-cyber text-cyan-400">30s</span>
+            </div>
+            <div class="w-full h-1 bg-slate-800 rounded-full overflow-hidden">
+                <div id="progress-bar" class="progress-bar-inner h-full w-full"></div>
+            </div>
+        </div>
+
+        <div class="flex justify-between items-center mb-6 border-b border-slate-800">
+            <nav class="flex gap-8 font-bold uppercase tracking-widest text-sm">
+                <button onclick="showSection('market')" id="nav-market" data-lang="nav_market" class="pb-3 tab-active">市场行情</button>
+                <button onclick="showSection('store')" id="nav-store" data-lang="nav_store" class="pb-3 text-slate-500">进货中心</button>
+                <button onclick="showSection('inv')" id="nav-inv" data-lang="nav_inv" class="pb-3 text-slate-500">仓库管理</button>
+            </nav>
+            <div class="flex items-center gap-4">
+                <button id="audio-toggle" onclick="toggleAudio()" class="w-8 h-8 rounded-full border border-slate-700 text-slate-400 flex items-center justify-center hover:bg-slate-800 hover:text-white transition-all">
+                    <svg id="icon-speaker" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M12 9l-3 3H6v4h3l3 3V9z" />
+                    </svg>
+                </button>
+                <button onclick="toggleLang()" class="text-[10px] border border-slate-700 px-3 py-1 rounded text-slate-400 hover:text-white font-mono">
+                    [ <span id="cur-lang">ZH</span> ]
+                </button>
+            </div>
+        </div>
+
+        <main class="flex-1 overflow-hidden">
+            <section id="sec-market" class="h-full flex flex-col overflow-hidden">
+                <div class="space-y-4 mb-4 pr-2">
+                    <input type="text" id="market-search" oninput="renderMarket()" data-lang-placeholder="search_placeholder" placeholder="搜索..." class="w-full bg-slate-900 border border-slate-800 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan-500">
+                </div>
+                <div id="market-grid" class="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4 pb-20 pr-2"></div>
+            </section>
+
+            <section id="sec-store" class="h-full overflow-y-auto hidden-element pr-2">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 pt-4">
+                    <div class="glass-panel p-8 rounded-2xl flex flex-col items-center text-center">
+                        <div class="w-40 h-56 bg-gradient-to-br from-blue-700 to-indigo-900 rounded-xl mb-6 flex items-center justify-center border-4 border-blue-400/50">
+                            <span class="text-3xl font-black italic text-blue-200 opacity-30">BASIC</span>
+                        </div>
+                        <h3 data-lang="pack_std_title" class="text-xl font-black mb-1">标准物资包</h3>
+                        <p data-lang="pack_std_desc" class="text-slate-400 text-xs mb-6 italic">入门级套利选择</p>
+                        <div class="grid grid-cols-2 gap-2 w-full">
+                            <button onclick="startPackOpening('std', 1)" class="py-3 bg-blue-600 hover:bg-blue-500 rounded-lg font-bold text-sm">¥ 200 (x1)</button>
+                            <button onclick="startPackOpening('std', 10)" class="py-3 bg-indigo-600 hover:bg-indigo-500 rounded-lg font-bold text-sm">¥ 2,000 (x10)</button>
+                        </div>
+                    </div>
+                    <div class="glass-panel p-8 rounded-2xl flex flex-col items-center text-center border-amber-500/20">
+                        <div class="w-40 h-56 bg-gradient-to-br from-amber-600 to-orange-800 rounded-xl mb-6 flex items-center justify-center border-4 border-amber-300">
+                            <span class="text-3xl font-black italic text-amber-100 opacity-30">ELITE</span>
+                        </div>
+                        <h3 data-lang="pack_elite_title" class="text-xl font-black mb-1 text-amber-400">精英收藏包</h3>
+                        <p data-lang="pack_elite_desc" class="text-slate-400 text-xs mb-6 italic">高风险高收益博弈</p>
+                        <div class="grid grid-cols-2 gap-2 w-full">
+                            <button onclick="startPackOpening('elite', 1)" class="py-3 bg-amber-600 hover:bg-amber-500 rounded-lg font-bold text-sm">¥ 4,000 (x1)</button>
+                            <button onclick="startPackOpening('elite', 10)" class="py-3 bg-orange-700 hover:bg-orange-600 rounded-lg font-bold text-sm">¥ 40,000 (x10)</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-inv" class="h-full overflow-hidden flex flex-col hidden-element pr-2">
+                <div id="inv-grid" class="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 pb-20"></div>
+            </section>
+        </main>
+    </div>
+
+    <div id="opening-overlay" class="fixed inset-0 z-[400] bg-black/95 flex flex-col items-center justify-center hidden-element cursor-pointer">
+        <div id="revealing-card" class="w-80 h-[480px] bg-slate-900 rounded-3xl p-8 border-4 flex flex-col items-center justify-center anim-card-pop">
+            <div id="reveal-rarity" class="text-xs font-black uppercase mb-6 px-4 py-1 bg-black/50 rounded-full">RARITY</div>
+            <div id="reveal-icon" class="text-8xl mb-8">📦</div>
+            <h4 id="reveal-name" class="text-3xl font-black text-center mb-10">ITEM</h4>
+            <div class="text-[10px] text-slate-500 animate-bounce">TAP TO CONTINUE</div>
+        </div>
+    </div>
+
+    <div id="detail-modal" class="fixed inset-0 z-[200] bg-black/90 backdrop-blur-xl flex items-center justify-center hidden-element p-4">
+        <div class="bg-slate-900 w-full max-w-xl rounded-3xl border border-slate-700 overflow-hidden shadow-2xl">
+            <div class="p-8 border-b border-slate-800 flex justify-between items-center"><h3 id="modal-title" class="text-2xl font-black italic uppercase">ASSET</h3><button onclick="closeModal()" class="text-slate-500 hover:text-white text-2xl">✕</button></div>
+            <div class="p-8">
+                <div class="h-48 mb-6 bg-black/40 rounded-xl p-2"><canvas id="modalPriceChart"></canvas></div>
+                <div class="grid grid-cols-2 gap-4 mb-8 text-center">
+                    <div><p data-lang="quote_label" class="text-[10px] text-slate-500 font-bold uppercase">报价</p><p id="modal-price" class="text-2xl font-cyber font-black text-amber-400">¥ 0</p></div>
+                    <div><p data-lang="trend_label" class="text-[10px] text-slate-500 font-bold uppercase">趋势</p><p id="modal-trend" class="text-2xl font-cyber font-black">+0.0%</p></div>
+                </div>
+                <button id="modal-action-btn" class="w-full py-5 text-white font-black text-2xl rounded-2xl uppercase tracking-widest">TRADE</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const I18N = {
+            zh: {
+                btn_enter: "进入游戏", cash_label: "流动资金", equity_label: "资产估值", nav_market: "市场行情", nav_store: "进货中心", nav_inv: "仓库管理",
+                pack_std_title: "标准物资包", pack_std_desc: "日常交易，稳健首选", pack_elite_title: "精英收藏包", pack_elite_desc: "高风险博弈，含顶级稀有品",
+                next_tick: "行情刷新中", msg_no_money: "资金不足！", empty_inv: "仓库空空如也", search_placeholder: "搜索物资...",
+                quote_label: "报价", trend_label: "趋势", trade_buy: "买入资产", trade_sell: "抛售套现"
+            },
+            ja: {
+                btn_enter: "ゲーム開始", cash_label: "所持金", equity_label: "総資産", nav_market: "マーケット", nav_store: "ショップ", nav_inv: "倉庫",
+                pack_std_title: "標準パック", pack_std_desc: "初心者に最適な仕入れ", pack_elite_title: "精英パック", pack_elite_desc: "最高級の希少アイテム",
+                next_tick: "相場更新中", msg_no_money: "資金不足です！", empty_inv: "倉庫は空です", search_placeholder: "検索...",
+                quote_label: "時価", trend_label: "変動率", trade_buy: "購入する", trade_sell: "売却する"
+            }
+        };
+
+        const CARDS_DB = [];
+        const EMOJIS = ["📼", "🎮", "👟", "💾", "📀", "⌚", "💎", "💻", "🎨", "🗿", "🦴", "📜", "🪙", "⚔️", "🍾", "🏠", "🏎️"];
+        const PREFIX = ["限定", "中古", "黄金", "复古", "传说", "数字", "签名", "究极", "初代", "神秘", "绝版", "量子", "虚拟"];
+        const NOUNS = ["显卡", "球鞋", "芯片", "域名", "磁带", "手办", "腕表", "源码", "原石", "唱片", "化石", "酒庄", "豪宅", "赛车"];
+
+        for(let i=0; i<400; i++) {
+            const roll = Math.random();
+            let rarity = "N", base = 30 + Math.random() * 200;
+            if(roll < 0.03) { rarity = "UR"; base = 25000 + Math.random() * 70000; }
+            else if(roll < 0.15) { rarity = "SR"; base = 4000 + Math.random() * 10000; }
+            else if(roll < 0.4) { rarity = "R"; base = 700 + Math.random() * 2000; }
+            CARDS_DB.push({
+                id: `c_${i}`, name: `${PREFIX[Math.floor(Math.random()*PREFIX.length)]}${NOUNS[Math.floor(Math.random()*NOUNS.length)]} #${i+100}`,
+                rarity: rarity, base: Math.floor(base), emoji: EMOJIS[Math.floor(Math.random()*EMOJIS.length)]
+            });
+        }
+
+        let state = {
+            lang: 'zh', cash: 3000, inventory: [], marketPrices: {}, priceHistory: {}, equityHistory: Array(20).fill(0),
+            timer: 30, MAX_TIMER: 30, miniChart: null, modalChart: null, isMuted: false
+        };
+
+        const bgm = document.getElementById('bgm-player');
+
+        function setGlobalLang(lang) {
+            state.lang = lang;
+            document.getElementById('boot-lang-zh').classList.toggle('lang-btn-active', lang === 'zh');
+            document.getElementById('boot-lang-ja').classList.toggle('lang-btn-active', lang === 'ja');
+            updateLangUI();
+        }
+
+        function bootUp() {
+            bgm.play().catch(() => {});
+            document.getElementById('boot-screen').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('boot-screen').classList.add('hidden-element');
+                document.getElementById('app').classList.remove('hidden-element');
+                initGame();
+            }, 700);
+        }
+
+        function toggleAudio() {
+            state.isMuted = !state.isMuted;
+            bgm.muted = state.isMuted;
+            const icon = document.getElementById('icon-speaker');
+            icon.innerHTML = state.isMuted ? 
+                '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />' :
+                '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M12 9l-3 3H6v4h3l3 3V9z" />';
+        }
+
+        function toggleLang() {
+            state.lang = state.lang === 'zh' ? 'ja' : 'zh';
+            updateLangUI();
+            renderMarket();
+        }
+
+        function updateLangUI() {
+            document.getElementById('cur-lang').innerText = state.lang.toUpperCase();
+            document.querySelectorAll('[data-lang]').forEach(el => {
+                el.innerText = I18N[state.lang][el.getAttribute('data-lang')];
+            });
+            document.querySelectorAll('[data-lang-placeholder]').forEach(el => {
+                el.placeholder = I18N[state.lang][el.getAttribute('data-lang-placeholder')];
+            });
+            document.getElementById('btn-enter').innerText = I18N[state.lang].btn_enter + " / START";
+        }
+
+        function initGame() {
+            CARDS_DB.forEach(c => {
+                state.marketPrices[c.id] = c.base;
+                state.priceHistory[c.id] = Array.from({length: 10}, () => c.base * (0.9 + Math.random() * 0.2));
+            });
+            renderMarket();
+            initCharts();
+            setInterval(() => {
+                state.timer--;
+                document.getElementById('progress-bar').style.width = (state.timer / state.MAX_TIMER) * 100 + "%";
+                document.getElementById('timer-text').innerText = state.timer + "s";
+                if(state.timer <= 0) { tickMarket(); state.timer = state.MAX_TIMER; }
+            }, 1000);
+            updateGlobalUI();
+        }
+
+        function tickMarket() {
+            CARDS_DB.forEach(c => {
+                const vol = c.rarity === 'UR' ? 0.35 : 0.12;
+                const next = Math.floor(state.marketPrices[c.id] * (1 + (Math.random() * vol * 2 - vol)));
+                state.marketPrices[c.id] = Math.max(10, next);
+                state.priceHistory[c.id].push(next);
+                if(state.priceHistory[c.id].length > 15) state.priceHistory[c.id].shift();
+            });
+            updateGlobalUI();
+            renderMarket();
+        }
+
+        function updateGlobalUI() {
+            const invVal = state.inventory.reduce((s, i) => s + state.marketPrices[i.id], 0);
+            document.getElementById('cash-display').innerText = `¥ ${Math.floor(state.cash).toLocaleString()}`;
+            document.getElementById('equity-display').innerText = `¥ ${Math.floor(invVal).toLocaleString()}`;
+            state.equityHistory.push(invVal);
+            if(state.equityHistory.length > 20) state.equityHistory.shift();
+            if(state.miniChart) { state.miniChart.data.datasets[0].data = state.equityHistory; state.miniChart.update('none'); }
+        }
+
+        function showSection(id) {
+            ['market', 'store', 'inv'].forEach(s => {
+                document.getElementById(`sec-${s}`).classList.add('hidden-element');
+                document.getElementById(`nav-${s}`).classList.replace('tab-active', 'text-slate-500');
+            });
+            document.getElementById(`sec-${id}`).classList.remove('hidden-element');
+            document.getElementById(`nav-${id}`).classList.replace('text-slate-500', 'tab-active');
+            if(id === 'inv') renderInventory();
+        }
+
+        function renderMarket() {
+            const query = document.getElementById('market-search').value.toLowerCase();
+            const grid = document.getElementById('market-grid');
+            let pool = CARDS_DB.filter(c => c.name.toLowerCase().includes(query));
+            grid.innerHTML = pool.map(c => {
+                const price = state.marketPrices[c.id], history = state.priceHistory[c.id], prev = history[history.length-2] || price;
+                return `<div onclick="openDetail('${c.id}', false)" class="glass-panel p-4 rounded-xl flex items-center justify-between cursor-pointer hover:border-cyan-400 border-l-2 rarity-${c.rarity}"><div class="flex items-center gap-4"><span class="text-3xl">${c.emoji}</span><div><p class="text-[9px] font-black rarity-${c.rarity}">${c.rarity}</p><h4 class="font-bold text-sm text-white">${c.name}</h4></div></div><div class="text-right"><p class="font-cyber font-bold text-amber-400">¥${price.toLocaleString()}</p><p class="text-[10px] ${price >= prev ? 'text-rose-500' : 'text-emerald-500'}">${price >= prev ? '▲' : '▼'} ${((Math.abs(price-prev)/prev)*100).toFixed(1)}%</p></div></div>`;
+            }).join('');
+        }
+
+        function openDetail(id, invUid) {
+            const asset = CARDS_DB.find(c => c.id === id), price = state.marketPrices[id], history = state.priceHistory[id];
+            document.getElementById('detail-modal').classList.remove('hidden-element');
+            document.getElementById('modal-title').innerText = asset.name;
+            document.getElementById('modal-price').innerText = `¥ ${price.toLocaleString()}`;
+            const btn = document.getElementById('modal-action-btn');
+            if(!invUid) {
+                btn.innerText = `${I18N[state.lang].trade_buy}`;
+                btn.className = "w-full py-5 bg-cyan-600 hover:bg-cyan-500 text-white font-black text-2xl rounded-2xl";
+                btn.onclick = () => { if(state.cash >= price) { state.cash -= price; state.inventory.push({...asset, uid: Date.now()+Math.random()}); updateGlobalUI(); closeModal(); } else alert(I18N[state.lang].msg_no_money); };
+            } else {
+                btn.innerText = `${I18N[state.lang].trade_sell}`;
+                btn.className = "w-full py-5 bg-rose-600 hover:bg-rose-500 text-white font-black text-2xl rounded-2xl";
+                btn.onclick = () => { const idx = state.inventory.findIndex(i => i.uid === invUid); if(idx !== -1) { state.cash += price * 0.98; state.inventory.splice(idx,1); updateGlobalUI(); renderInventory(); closeModal(); } };
+            }
+            updateDetailChart(history);
+        }
+
+        function closeModal() { document.getElementById('detail-modal').classList.add('hidden-element'); }
+
+        function startPackOpening(type, count) {
+            const cost = (type === 'std' ? 200 : 4000) * count;
+            if(state.cash < cost) return alert(I18N[state.lang].msg_no_money);
+            state.cash -= cost; updateGlobalUI();
+            const results = [];
+            for(let i=0; i<count; i++) {
+                let p = CARDS_DB.filter(c => type === 'elite' ? c.rarity !== 'N' : c.rarity !== 'UR');
+                results.push({...p[Math.floor(Math.random()*p.length)], uid: Date.now()+Math.random()+i});
+            }
+            const d = results[0];
+            const overlay = document.getElementById('opening-overlay');
+            overlay.classList.remove('hidden-element');
+            const c = document.getElementById('revealing-card');
+            c.className = `w-80 h-[480px] bg-slate-900 rounded-3xl p-8 border-4 flex flex-col items-center justify-center anim-card-pop rarity-${d.rarity}`;
+            document.getElementById('reveal-rarity').innerText = d.rarity;
+            document.getElementById('reveal-icon').innerText = d.emoji;
+            document.getElementById('reveal-name').innerText = d.name;
+            overlay.onclick = () => { state.inventory.push(...results); overlay.classList.add('hidden-element'); updateGlobalUI(); };
+        }
+
+        function renderInventory() {
+            const g = document.getElementById('inv-grid');
+            if(!state.inventory.length) { g.innerHTML = `<div class="col-span-full py-20 text-center text-slate-600 italic">${I18N[state.lang].empty_inv}</div>`; return; }
+            g.innerHTML = state.inventory.map(item => `<div onclick="openDetail('${item.id}', '${item.uid}')" class="glass-panel p-4 rounded-xl border-l-4 rarity-${item.rarity} cursor-pointer hover:bg-white/5 transition-all"><div class="flex justify-between items-start mb-3"><span class="text-2xl">${item.emoji}</span><span class="text-[10px] font-black rarity-${item.rarity}">${item.rarity}</span></div><h4 class="font-bold text-white text-[11px] h-8 overflow-hidden">${item.name}</h4><div class="text-right mt-3 pt-3 border-t border-slate-800"><p class="text-sm font-cyber text-amber-500">¥${state.marketPrices[item.id].toLocaleString()}</p></div></div>`).join('');
+        }
+
+        function initCharts() {
+            const ctx = document.getElementById('miniFinancialChart').getContext('2d');
+            state.miniChart = new Chart(ctx, { type: 'line', data: { labels: state.equityHistory.map((_,i)=>i), datasets: [{ data: state.equityHistory, borderColor: '#00f2ff', borderWidth: 2, pointRadius: 0, fill: true, backgroundColor: 'rgba(0, 242, 255, 0.05)', tension: 0.4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { display: false } } } });
+        }
+
+        function updateDetailChart(h) {
+            const ctx = document.getElementById('modalPriceChart').getContext('2d');
+            if(state.modalChart) state.modalChart.destroy();
+            state.modalChart = new Chart(ctx, { type: 'line', data: { labels: h.map((_,i)=>i), datasets: [{ data: h, borderColor: '#fbbf24', borderWidth: 3, pointRadius: 2, tension: 0.2 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { grid: { color: 'rgba(255,255,255,0.05)' } } } } });
+        }
+        updateLangUI();
+    </script>
+</body>
+</html>
